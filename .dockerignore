@@ -1,0 +1,12 @@
+node_modules
+.next
+.git
+*.tsbuildinfo
+.env*
+Dockerfile
+README.md
+AGENTS.md
+docs
+产品约束文件
+*.png
+*.docx

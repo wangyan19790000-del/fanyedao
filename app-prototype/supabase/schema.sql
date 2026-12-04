@@ -102,3 +102,6 @@ grant select on public.book_meta to authenticated, anon;
 -- 6) entries 增量字段：关联 ISBN 与封面（均可空，老数据不受影响）
 alter table public.entries add column if not exists isbn      text default '';
 alter table public.entries add column if not exists cover_url text default '';
+
+-- 7) 陪读计时：这条记录的阅读时长（分钟）。0 = 未计时。老数据默认 0 不受影响。
+alter table public.entries add column if not exists read_minutes int default 0;

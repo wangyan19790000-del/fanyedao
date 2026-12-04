@@ -121,3 +121,10 @@ body{margin:0;background:#eee9dc}.storybook{width:min(100%,430px);min-height:100
 /* 真实封面显示 */
 .share-cover{width:150px;height:auto;max-height:210px;object-fit:contain;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.16);margin:6px auto 2px;display:block;}
 .entry-cover-img{width:48px;height:66px;object-fit:cover;border-radius:8px;flex:none;box-shadow:0 2px 8px rgba(0,0,0,.12);}
+
+/* 陪读页：安静、留白、墨仔居中 */
+.reading-panel{text-align:center;padding:36px 24px 28px;}
+.reading-mozai{display:flex;justify-content:center;margin-bottom:8px;animation:reading-breathe 4s ease-in-out infinite;}
+@keyframes reading-breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.reading-hint{color:var(--ink-soft);font-size:17px;line-height:1.9;margin:10px 0 4px;}
+@media (prefers-reduced-motion: reduce){.reading-mozai{animation:none;}}

@@ -9,6 +9,7 @@ export type Entry = {
   category?: string;
   isbn?: string;
   cover?: string; // 书籍封面 URL（来自 ISBN 查询）
+  readMinutes?: number; // 陪读计时时长（分钟），0/缺省=未计时
   date: string;
   created_at?: string;
 };
@@ -63,7 +64,7 @@ export async function listEntries(): Promise<Entry[]> {
 
 // 新增一条记录；photoDataUrl 为拍照得到的 dataURL（可空）。
 export async function addEntry(
-  input: { title: string; author: string; note: string; category: string; ageBand: string; isbn?: string; coverUrl?: string },
+  input: { title: string; author: string; note: string; category: string; ageBand: string; isbn?: string; coverUrl?: string; readMinutes?: number },
   photoDataUrl?: string
 ): Promise<Entry> {
   if (await cloudReady()) {
@@ -73,15 +74,15 @@ export async function addEntry(
     if (photoDataUrl) photo_url = await uploadPhoto(uid, photoDataUrl);
     const { data, error } = await supabase!
       .from("entries")
-      .insert({ user_id: uid, title: input.title, author: input.author, note: input.note, category: input.category, age_band: input.ageBand, photo_url, isbn: input.isbn || "", cover_url: input.coverUrl || "" })
+      .insert({ user_id: uid, title: input.title, author: input.author, note: input.note, category: input.category, age_band: input.ageBand, photo_url, isbn: input.isbn || "", cover_url: input.coverUrl || "", read_minutes: input.readMinutes || 0 })
       .select()
       .single();
     if (!error && data) {
-      return { id: data.id, title: data.title, author: data.author ?? "", note: data.note, photo: data.photo_url || "", category: data.category ?? "", isbn: data.isbn ?? "", cover: data.cover_url ?? "", date: new Date(data.created_at).toLocaleDateString("zh-CN", { month: "long", day: "numeric" }), created_at: data.created_at };
+      return { id: data.id, title: data.title, author: data.author ?? "", note: data.note, photo: data.photo_url || "", category: data.category ?? "", isbn: data.isbn ?? "", cover: data.cover_url ?? "", readMinutes: data.read_minutes ?? 0, date: new Date(data.created_at).toLocaleDateString("zh-CN", { month: "long", day: "numeric" }), created_at: data.created_at };
     }
   }
   // 本地回退
-  const entry: Entry = { id: crypto.randomUUID(), title: input.title, author: input.author, note: input.note, photo: photoDataUrl || "", category: input.category, isbn: input.isbn || "", cover: input.coverUrl || "", date: new Date().toLocaleDateString("zh-CN", { month: "long", day: "numeric" }) };
+  const entry: Entry = { id: crypto.randomUUID(), title: input.title, author: input.author, note: input.note, photo: photoDataUrl || "", category: input.category, isbn: input.isbn || "", cover: input.coverUrl || "", readMinutes: input.readMinutes || 0, date: new Date().toLocaleDateString("zh-CN", { month: "long", day: "numeric" }) };
   writeLocal([entry, ...readLocal()]);
   return entry;
 }

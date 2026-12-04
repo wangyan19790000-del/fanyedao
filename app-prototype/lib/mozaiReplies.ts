@@ -104,6 +104,20 @@ export function pickQuotedWord(note: string): string {
   return BANNED_WORDS.has(inner) ? "" : inner;
 }
 
+// ── 陪读结束时墨仔按时长说的一句话。精确分钟数另存记录喂报告，这里只负责「包成陪伴」。
+// 原则：不考核、不催「下次要更久」，很短也肯定；很长则提醒护眼（关心而非炫耀数字）。
+export function readTimeRemark(minutes: number): string {
+  if (minutes < 5) {
+    const pool = ["这次是小小一口，也很好呀，想多读一会儿随时叫我。", "短短一会儿也是陪了它，我都记下了。"];
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+  if (minutes <= 30) {
+    const pool = [`${minutes} 分钟，你陪了这本书好久，我都看入迷了。`, `读了 ${minutes} 分钟呢，这段时间安安静静的，真好。`];
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+  return `哇你读了好久好久（${minutes} 分钟），眼睛记得歇一歇哦。`;
+}
+
 // 手动填书没有类别字段，按书名关键词做一个粗略归类，取不到就「其他」。
 const CATEGORY_HINTS: [BookCategory, string[]][] = [
   ["科普", ["科学", "为什么", "百科", "宇宙", "动物", "植物", "昆虫", "恐龙", "身体", "地球"]],

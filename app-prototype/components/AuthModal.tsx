@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { supabase } from "@/lib/supabase";
+import { initTcb } from "@/lib/tcb";
 import MozaiImage from "./MozaiImage";
 
 export default function AuthModal({
@@ -17,16 +17,24 @@ export default function AuthModal({
   const [err, setErr] = useState("");
 
   const submit = async () => {
-    if (!supabase) { setErr("云端未配置"); return; }
     if (!email.trim() || password.length < 6) { setErr("请填邮箱，密码至少 6 位"); return; }
     setBusy(true); setErr("");
-    const fn = mode === "signup"
-      ? supabase.auth.signUp({ email: email.trim(), password })
-      : supabase.auth.signInWithPassword({ email: email.trim(), password });
-    const { error } = await fn;
-    setBusy(false);
-    if (error) { setErr(error.message || "出错了，再试一次"); return; }
-    onSignedIn();
+    try {
+      const app = await initTcb();
+      if (!app) { setErr("云端未配置"); setBusy(false); return; }
+      const auth = app.auth({ persistence: "local" });
+      if (mode === "signup") {
+        await auth.signUpWithEmailAndPassword(email.trim(), password);
+      } else {
+        await auth.signInWithEmailAndPassword(email.trim(), password);
+      }
+      onSignedIn();
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "出错了，再试一次";
+      setErr(msg);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (

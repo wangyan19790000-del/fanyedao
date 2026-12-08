@@ -1,15 +1,15 @@
-import { supabase, hasSupabase } from "./supabase";
+import { initTcb, tcbApp, hasTcb } from "./tcb";
 
 export type Entry = {
   id: string;
   title: string;
   author: string;
   note: string;
-  photo?: string; // 本地回退时存 dataURL；云端存 photo_url
+  photo?: string;
   category?: string;
   isbn?: string;
-  cover?: string; // 书籍封面 URL（来自 ISBN 查询）
-  readMinutes?: number; // 陪读计时时长（分钟），0/缺省=未计时
+  cover?: string;
+  readMinutes?: number;
   date: string;
   created_at?: string;
 };
@@ -30,79 +30,122 @@ function writeLocal(items: Entry[]) {
   } catch {}
 }
 
-// 当前是否「已登录且云端可用」——决定走云还是走本地。
+async function getAuth() {
+  const app = tcbApp();
+  if (!app) return null;
+  const auth = app.auth({ persistence: "local" });
+  const state = await auth.getLoginState();
+  return state ? auth : null;
+}
+
 async function cloudReady(): Promise<boolean> {
-  if (!hasSupabase || !supabase) return false;
-  const { data } = await supabase.auth.getSession();
-  return Boolean(data.session);
+  if (!hasTcb) return false;
+  await initTcb();
+  const auth = await getAuth();
+  return Boolean(auth);
 }
 
-// placeholder-OPS
+function formatDate(ts: number | string | undefined): string {
+  const d = ts ? new Date(ts) : new Date();
+  return d.toLocaleDateString("zh-CN", { month: "long", day: "numeric" });
+}
 
-// 读取记录列表（云端优先，回退本地）。
+// 云端集合引用（app 已初始化后调用）
+function col(name: string) {
+  return tcbApp()!.database().collection(name);
+}
+
 export async function listEntries(): Promise<Entry[]> {
-  if (await cloudReady()) {
-    const { data, error } = await supabase!
-      .from("entries")
-      .select("*")
-      .order("created_at", { ascending: false });
-    if (!error && data) {
-      return data.map((r) => ({
-        id: r.id,
-        title: r.title,
-        author: r.author ?? "",
-        note: r.note,
-        photo: r.photo_url || "",
-        category: r.category ?? "",
-        date: new Date(r.created_at).toLocaleDateString("zh-CN", { month: "long", day: "numeric" }),
-        created_at: r.created_at,
-      }));
-    }
+  if (!(await cloudReady())) return readLocal();
+  try {
+    const auth = tcbApp()!.auth({ persistence: "local" });
+    const state = await auth.getLoginState();
+    const uid = state?.user?.uid;
+    if (!uid) return readLocal();
+    const { data } = await col("entries")
+      .where({ user_id: uid })
+      .orderBy("created_at", "desc")
+      .limit(200)
+      .get();
+    return (data as Record<string, unknown>[]).map((r) => ({
+      id: r._id as string,
+      title: r.title as string,
+      author: (r.author as string) ?? "",
+      note: r.note as string,
+      photo: (r.photo_url as string) || "",
+      category: (r.category as string) ?? "",
+      isbn: (r.isbn as string) ?? "",
+      cover: (r.cover_url as string) ?? "",
+      readMinutes: (r.read_minutes as number) ?? 0,
+      date: formatDate(r.created_at as string),
+      created_at: r.created_at as string,
+    }));
+  } catch {
+    return readLocal();
   }
-  return readLocal();
 }
 
-// 新增一条记录；photoDataUrl 为拍照得到的 dataURL（可空）。
 export async function addEntry(
   input: { title: string; author: string; note: string; category: string; ageBand: string; isbn?: string; coverUrl?: string; readMinutes?: number },
   photoDataUrl?: string
 ): Promise<Entry> {
   if (await cloudReady()) {
-    const { data: u } = await supabase!.auth.getUser();
-    const uid = u.user!.id;
-    let photo_url = "";
-    if (photoDataUrl) photo_url = await uploadPhoto(uid, photoDataUrl);
-    const { data, error } = await supabase!
-      .from("entries")
-      .insert({ user_id: uid, title: input.title, author: input.author, note: input.note, category: input.category, age_band: input.ageBand, photo_url, isbn: input.isbn || "", cover_url: input.coverUrl || "", read_minutes: input.readMinutes || 0 })
-      .select()
-      .single();
-    if (!error && data) {
-      return { id: data.id, title: data.title, author: data.author ?? "", note: data.note, photo: data.photo_url || "", category: data.category ?? "", isbn: data.isbn ?? "", cover: data.cover_url ?? "", readMinutes: data.read_minutes ?? 0, date: new Date(data.created_at).toLocaleDateString("zh-CN", { month: "long", day: "numeric" }), created_at: data.created_at };
-    }
+    try {
+      const app = tcbApp()!;
+      const auth = app.auth({ persistence: "local" });
+      const state = await auth.getLoginState();
+      const uid = state?.user?.uid;
+      if (uid) {
+        let photo_url = "";
+        if (photoDataUrl) photo_url = await uploadPhoto(uid, photoDataUrl);
+        const now = new Date().toISOString();
+        const doc = {
+          user_id: uid, title: input.title, author: input.author, note: input.note,
+          category: input.category, age_band: input.ageBand, photo_url,
+          isbn: input.isbn || "", cover_url: input.coverUrl || "",
+          read_minutes: input.readMinutes || 0, created_at: now,
+        };
+        const { id } = await col("entries").add(doc);
+        return {
+          id: id as string, title: input.title, author: input.author, note: input.note,
+          photo: photo_url, category: input.category, isbn: input.isbn || "",
+          cover: input.coverUrl || "", readMinutes: input.readMinutes || 0,
+          date: formatDate(now), created_at: now,
+        };
+      }
+    } catch {}
   }
-  // 本地回退
-  const entry: Entry = { id: crypto.randomUUID(), title: input.title, author: input.author, note: input.note, photo: photoDataUrl || "", category: input.category, isbn: input.isbn || "", cover: input.coverUrl || "", readMinutes: input.readMinutes || 0, date: new Date().toLocaleDateString("zh-CN", { month: "long", day: "numeric" }) };
+  const entry: Entry = {
+    id: crypto.randomUUID(), title: input.title, author: input.author, note: input.note,
+    photo: photoDataUrl || "", category: input.category, isbn: input.isbn || "",
+    cover: input.coverUrl || "", readMinutes: input.readMinutes || 0,
+    date: formatDate(undefined),
+  };
   writeLocal([entry, ...readLocal()]);
   return entry;
 }
 
-// 删除一条记录（云端删除对应行与照片；本地回退删 localStorage）。
 export async function deleteEntry(id: string): Promise<void> {
   if (await cloudReady()) {
-    await supabase!.from("entries").delete().eq("id", id);
-    return;
+    try {
+      await col("entries").doc(id).remove();
+      return;
+    } catch {}
   }
   writeLocal(readLocal().filter((e) => e.id !== id));
 }
 
-// 上传照片到私有桶 photos/<uid>/<随机>.jpg，返回可访问的签名 URL。
 export async function uploadPhoto(uid: string, dataUrl: string): Promise<string> {
-  if (!supabase) return "";
-  const blob = await (await fetch(dataUrl)).blob();
-  const path = `${uid}/${crypto.randomUUID()}.jpg`;
-  const { error } = await supabase.storage.from("photos").upload(path, blob, { contentType: blob.type || "image/jpeg", upsert: false });
-  if (error) return "";
-  const { data } = await supabase.storage.from("photos").createSignedUrl(path, 60 * 60 * 24 * 365);
-  return data?.signedUrl ?? "";
+  const app = tcbApp();
+  if (!app) return "";
+  try {
+    const blob = await (await fetch(dataUrl)).blob();
+    const ext = blob.type.includes("png") ? "png" : "jpg";
+    const cloudPath = `photos/${uid}/${crypto.randomUUID()}.${ext}`;
+    await app.uploadFile({ cloudPath, filePath: blob as unknown as string });
+    const { fileList } = await app.getTempFileURL({ fileList: [cloudPath] });
+    return fileList?.[0]?.tempFileURL ?? "";
+  } catch {
+    return "";
+  }
 }

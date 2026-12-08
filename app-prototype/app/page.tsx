@@ -5,7 +5,7 @@ import AuthModal from "@/components/AuthModal";
 import IsbnScanner from "@/components/IsbnScanner";
 import { existingIslands, mozaiLines } from "@/lib/mockData";
 import { buildCatchReply, getPrompts, guessCategory, readTimeRemark } from "@/lib/mozaiReplies";
-import { supabase } from "@/lib/supabase";
+import { initTcb, tcbApp } from "@/lib/tcb";
 import { listEntries, addEntry, deleteEntry, type Entry } from "@/lib/entriesStore";
 
 type Step = "home" | "book" | "reading" | "timeDone" | "note" | "reply" | "share" | "library";
@@ -83,17 +83,18 @@ export default function Home() {
   };
 
   const refresh = async () => { setEntries(await listEntries()); setReady(true); };
-  // 挂载时从 Supabase/本地读入已有记录与登录态——对外部系统的订阅式初始化，effect 是正确位置。
+  // 挂载时初始化 TCB，读登录态和已有记录。
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    refresh();
-    if (!supabase) return;
-    supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? null));
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
-      setEmail(session?.user?.email ?? null);
+    (async () => {
+      const app = await initTcb();
+      if (app) {
+        const auth = app.auth({ persistence: "local" });
+        const state = await auth.getLoginState();
+        setEmail(state?.user?.email ?? null);
+      }
       refresh();
-    });
-    return () => sub.subscription.unsubscribe();
+    })();
   }, []);
   const startBook = () => { setTitle(""); setAuthor(""); setNote(""); setPhoto(""); setIsbn(""); setCover(""); setMetaCategory(""); setLookMsg(""); setReadStartAt(0); setReadMinutes(0); setStep("book"); };
   // 进陪读页：记下开始时间戳（不渲染），墨仔待机陪读
@@ -193,7 +194,7 @@ export default function Home() {
 
   return <main className="storybook">
     <div className="sky-art" aria-hidden="true"><span className="sun-art"/><span className="cloud-art cloud-one"/><span className="cloud-art cloud-two"/><span className="hill hill-back"/><span className="hill hill-front"/><span className="water-art"/></div>
-    <header className="story-header"><a className="story-logo" href="#" onClick={(e) => {e.preventDefault();setStep("home");}}><span className="logo-symbol">页</span><span>翻页岛<small>一个装着故事的小地方</small></span></a><div style={{display:"flex",gap:10,alignItems:"center"}}>{email ? <button className="header-note" onClick={async()=>{await supabase?.auth.signOut();}}>{email.split("@")[0]}　登出</button> : <button className="header-note" onClick={()=>setShowAuth(true)}>登录</button>}<button className="header-note" onClick={() => setStep("library")}>我的书架　↗</button></div></header>
+    <header className="story-header"><a className="story-logo" href="#" onClick={(e) => {e.preventDefault();setStep("home");}}><span className="logo-symbol">页</span><span>翻页岛<small>一个装着故事的小地方</small></span></a><div style={{display:"flex",gap:10,alignItems:"center"}}>{email ? <button className="header-note" onClick={async()=>{const app=tcbApp();if(app)await app.auth({persistence:"local"}).signOut();setEmail(null);refresh();}}>{email.split("@")[0]}　登出</button> : <button className="header-note" onClick={()=>setShowAuth(true)}>登录</button>}<button className="header-note" onClick={() => setStep("library")}>我的书架　↗</button></div></header>
     {showAuth && <AuthModal onClose={()=>setShowAuth(false)} onSignedIn={()=>{setShowAuth(false);}} />}
     {scanning && <IsbnScanner onScan={lookupIsbn} onClose={()=>setScanning(false)} onError={(m)=>{setScanning(false);setLookMsg(m)}} />}
     {step === "home" && <div className="story-home">

@@ -4,6 +4,7 @@ import MozaiImage from "@/components/MozaiImage";
 import AuthModal from "@/components/AuthModal";
 import IsbnScanner from "@/components/IsbnScanner";
 import { existingIslands, mozaiLines } from "@/lib/mockData";
+import ReadingRitual from "@/components/ReadingRitual";
 import { buildCatchReply, getPrompts, guessCategory, readTimeRemark } from "@/lib/mozaiReplies";
 import { initTcb, tcbApp } from "@/lib/tcb";
 import { listEntries, addEntry, deleteEntry, type Entry } from "@/lib/entriesStore";
@@ -35,6 +36,13 @@ export default function Home() {
   const [lookMsg, setLookMsg] = useState("");
   const [readStartAt, setReadStartAt] = useState(0); // 陪读开始时间戳，不渲染
   const [readMinutes, setReadMinutes] = useState(0); // 本次读时长（分钟），随记录存库
+  const [tick, setTick] = useState(0); // 陪读页每秒刷新一次小计时；时长始终用时间戳相减，不累加
+  useEffect(() => {
+    if (step !== "reading") return;
+    const id = window.setInterval(() => setTick(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [step]);
+  const readClock = readStartAt && tick >= readStartAt ? (() => { const s = Math.floor((tick - readStartAt) / 1000); return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; })() : "00:00";
 
   // 手输或扫码拿到 ISBN 后，统一走后端查书：命中则回填书名/作者/封面/分类，查不到则提示手填。
   const lookupIsbn = async (code: string) => {
@@ -198,6 +206,7 @@ export default function Home() {
     {showAuth && <AuthModal onClose={()=>setShowAuth(false)} onSignedIn={()=>{setShowAuth(false);}} />}
     {scanning && <IsbnScanner onScan={lookupIsbn} onClose={()=>setScanning(false)} onError={(m)=>{setScanning(false);setLookMsg(m)}} />}
     {step === "home" && <div className="story-home">
+      <ReadingRitual onStart={startBook} />
       <section className="story-hero"><div className="hero-copy"><span className="hand-label">嗨，小读者</span><h1>故事还在<br/><i>等你翻开。</i></h1><p>找个舒服的位置，读到哪里都可以。</p><button className="read-button" onClick={startBook}>带一本书来 <span>↗</span></button></div><div className="hero-book" aria-label="一本打开的书"><div className="book-page page-left"><span>从前，<br/>有一座小小的岛。</span></div><div className="book-page page-right"><span>风把故事<br/>轻轻吹来了。</span></div><div className="book-spine"/></div><div className="hero-doodle">✳<small>随你读</small></div></section>
       <section className="island-section"><div className="section-title"><div><span className="hand-label">你的故事收藏</span><h2>读过的书，变成了小岛</h2></div><span className="section-aside">点开一本书，接着留下新发现</span></div><div className="island-world"><div className="island-row">{allIslands.map((island, i) => <button className="island-item" key={island.id} onClick={() => {const found=entries.find(e=>e.title===island.bookTitle);setTitle(island.bookTitle);setAuthor(found?.author||"");setNote("");setPhoto("");setStep(found?"note":"book")}}><span className="island-shape" style={{background:`linear-gradient(150deg,${palette[i%palette.length]},#e7d7a5)`}}><i/><i/><i/></span><span>{island.bookTitle}</span><small>{entries.some(e=>e.title===island.bookTitle)?"继续阅读":"开始读这本"}</small></button>)}</div><div className="world-mozai"><MozaiImage mood={missDays>=2&&entries.length?"miss":"happy"} size={78}/><span>{missDays>=2&&entries.length ? mozaiLines.miss[0] : entries.length ? "点开书岛，继续告诉我你的新发现。" : mozaiLines.ignite[0]}</span></div></div></section>
       <footer className="story-footer"><span>翻页岛 · 和墨仔一起读书</span><span>慢慢来，故事不着急。</span></footer>
@@ -209,7 +218,7 @@ export default function Home() {
         {lookMsg && <p className="look-msg">{lookMsg}</p>}
         <div className="book-fill">{cover && <img className="book-cover" src={cover} alt="封面" />}<div className="book-fields"><label className="field-label">书名 <input autoFocus value={title} onChange={e=>setTitle(e.target.value)} placeholder="例如：夏洛的网" /></label><label className="field-label">作者 <input value={author} onChange={e=>setAuthor(e.target.value)} placeholder="知道的话就填上" /></label></div></div>
         <div className="panel-actions"><button className="soft-button" onClick={()=>setStep("home")}>先不记了</button><button className="primary-button" disabled={!title.trim()} onClick={startReading}>就是这本，开始读　→</button></div></section>}
-      {step === "reading" && <section className="app-panel reading-panel"><div className="reading-mozai"><MozaiImage mood="think" size={120}/></div><span className="hand-label">我陪着你</span><h2>我陪你读《{title}》</h2><p className="reading-hint">放心去读吧，读好了叫我。<br/>我就在这儿，不着急。</p><div className="panel-actions"><button className="soft-button" onClick={()=>setStep("home")}>先不读了</button><button className="primary-button" onClick={finishReading}>我读完啦　→</button></div></section>}
+      {step === "reading" && <section className="app-panel reading-panel"><div className="reading-mozai"><MozaiImage mood="think" size={120}/></div><span className="hand-label">我陪着你</span><h2>我陪你读《{title}》</h2><p className="reading-hint">好，我在这里等你。<br/>读到哪儿都可以。</p><small className="reading-clock" aria-label="已陪读时间">{readClock}</small><div className="panel-actions"><button className="soft-button" onClick={()=>setStep("home")}>先不读了</button><button className="primary-button" onClick={finishReading}>先读到这里　→</button></div></section>}
       {step === "timeDone" && <section className="app-panel reply-panel"><MozaiImage mood="happy" size={92}/><span className="hand-label">读完啦</span><h2>{readTimeRemark(readMinutes)}</h2><p>刚刚那段时间，是你和《{title}》一起度过的。</p><div className="panel-actions"><button className="soft-button" onClick={()=>setStep("reading")}>还没读完</button><button className="primary-button" onClick={()=>setStep("note")}>说说刚读的　→</button></div></section>}
       {step === "note" && <section className="app-panel"><div className="panel-mozai"><MozaiImage mood="think" size={62}/><div><span className="hand-label">挑一个你想聊的话题</span><p>{prompts[promptIndex]}</p></div></div><div className="prompt-chips">{prompts.map((item,i)=><button className={promptIndex===i?"prompt-chip active":"prompt-chip"} key={item} onClick={()=>setPromptIndex(i)}>话题 {i+1}</button>)}</div><label className="photo-pick">{photo ? <img src={photo} alt="阅读照片预览"/> : <><b>＋</b><span>拍一页 / 选一张照片</span><small>只有你自己看得到这张照片</small></>}<input type="file" accept="image/*" capture="environment" onChange={e=>{const file=e.target.files?.[0];if(file){const reader=new FileReader();reader.onload=()=>setPhoto(String(reader.result));reader.readAsDataURL(file)}}}/></label><textarea value={note} onChange={e=>setNote(e.target.value)} placeholder="一句话就好，想到什么说什么……" rows={3}/><div className="panel-actions"><button className="soft-button" onClick={()=>setStep(readStartAt?"timeDone":"book")}>上一步</button><button className="primary-button" disabled={!note.trim()||saving} onClick={saveEntry}>{saving?"墨仔在听…":"交给墨仔　→"}</button></div></section>}
       {step === "reply" && selected && <section className="app-panel reply-panel"><MozaiImage mood="talk" size={92}/><span className="hand-label">墨仔听见啦</span><h2>{reply || "我把你的话收好啦。"}</h2><blockquote>“{selected.note}”</blockquote><p>我把这句话放到《{selected.title}》的小岛上啦。下次读到新地方，再来告诉我。</p><div className="panel-actions"><button className="soft-button" onClick={()=>setStep("home")}>回到小岛</button><button className="primary-button" onClick={()=>setStep("share")}>看看我的阅读卡　→</button></div></section>}

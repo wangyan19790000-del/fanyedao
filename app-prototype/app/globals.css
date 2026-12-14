@@ -94,7 +94,6 @@ body{margin:0;background:#eee9dc}.storybook{width:min(100%,430px);min-height:100
 .auth-err{margin:0;color:#d4674f;font-size:13px;}
 .auth-primary{width:100%;border:0;border-radius:999px;padding:13px;background:#37594b;color:#fffdf5;font-size:15px;font-weight:600;cursor:pointer;}
 .auth-primary:disabled{opacity:.5;}
-.auth-switch{border:0;background:none;color:#789879;font-size:13px;cursor:pointer;}
 .auth-close{border:0;background:none;color:#9aa89d;font-size:12px;cursor:pointer;}
 
 /* 选年级 */
@@ -127,4 +126,6 @@ body{margin:0;background:#eee9dc}.storybook{width:min(100%,430px);min-height:100
 .reading-mozai{display:flex;justify-content:center;margin-bottom:8px;animation:reading-breathe 4s ease-in-out infinite;}
 @keyframes reading-breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 .reading-hint{color:var(--ink-soft);font-size:17px;line-height:1.9;margin:10px 0 4px;}
+/* 只做安静的小字，不做倒计时/进度，避免孩子盯着时间读 */
+.reading-clock{display:inline-block;margin:2px 0 18px;font-size:13px;letter-spacing:.12em;font-variant-numeric:tabular-nums;color:#7d8f82;opacity:.85;}
 @media (prefers-reduced-motion: reduce){.reading-mozai{animation:none;}}

@@ -21,6 +21,7 @@ export default function AuthModal({
   const [cooldown, setCooldown] = useState(0);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const verifyRef = useRef<VerifyOtp | null>(null);
 
   useEffect(() => {
@@ -100,17 +101,17 @@ export default function AuthModal({
           <input type="tel" inputMode="numeric" maxLength={11} placeholder="手机号（未注册会自动注册）" value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))} />
           <div className="auth-code-row">
             <input type="text" inputMode="numeric" maxLength={8} placeholder="短信验证码" value={code} disabled={!sent} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} onKeyDown={(e) => e.key === "Enter" && verifyCode()} />
-            <button className="auth-send" disabled={busy || cooldown > 0} onClick={sendCode}>{cooldown > 0 ? `${cooldown}s 后重发` : sent ? "重新发送" : "获取验证码"}</button>
+            <button className="auth-send" disabled={busy || cooldown > 0 || !agreed} onClick={sendCode}>{cooldown > 0 ? `${cooldown}s 后重发` : sent ? "重新发送" : "获取验证码"}</button>
           </div>
           {err && <p className="auth-err">{err}</p>}
-          <button className="auth-primary" disabled={busy || !sent} onClick={verifyCode}>{busy ? "稍等…" : "登录 / 注册"}</button>
+          <button className="auth-primary" disabled={busy || !sent || !agreed} onClick={verifyCode}>{busy ? "稍等…" : "登录 / 注册"}</button>
         </> : <>
           <input type="email" placeholder="邮箱" value={email} onChange={(e) => setEmail(e.target.value)} />
           <input type="password" placeholder="密码（至少 6 位）" value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submitEmail()} />
           {err && <p className="auth-err">{err}</p>}
-          <button className="auth-primary" disabled={busy} onClick={submitEmail}>{busy ? "稍等…" : "登录 / 注册"}</button>
+          <button className="auth-primary" disabled={busy || !agreed} onClick={submitEmail}>{busy ? "稍等…" : "登录 / 注册"}</button>
         </>}
-        <p className="auth-consent">登录即表示你是孩子的监护人，已阅读并同意<a href="/privacy" target="_blank" rel="noopener noreferrer">《隐私政策》</a>。</p>
+        <label className="auth-consent"><input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} /><span>我是孩子的监护人，已阅读并同意<a href="/privacy" target="_blank" rel="noopener noreferrer">《隐私政策》</a></span></label>
         <button className="auth-close" onClick={onClose}>先不登录，随便逛逛</button>
       </div>
     </div>

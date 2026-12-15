@@ -91,7 +91,7 @@ export default function AuthModal({
       <div className="auth-card" onClick={(e) => e.stopPropagation()}>
         <MozaiImage mood="happy" size={64} />
         <h3>欢迎来翻页岛</h3>
-        <p className="auth-hint">登录后，你的阅读记录会同步到云端，换手机也不会丢。</p>
+        <p className="auth-hint">请家长用自己的手机号或邮箱登录。孩子的阅读记录会保存到云端，换手机也不会丢。</p>
         <div className="auth-tabs" role="tablist">
           <button role="tab" aria-selected={tab === "phone"} className={tab === "phone" ? "auth-tab active" : "auth-tab"} onClick={() => switchTab("phone")}>手机验证码</button>
           <button role="tab" aria-selected={tab === "email"} className={tab === "email" ? "auth-tab active" : "auth-tab"} onClick={() => switchTab("email")}>邮箱</button>
@@ -110,6 +110,7 @@ export default function AuthModal({
           {err && <p className="auth-err">{err}</p>}
           <button className="auth-primary" disabled={busy} onClick={submitEmail}>{busy ? "稍等…" : "登录 / 注册"}</button>
         </>}
+        <p className="auth-consent">登录即表示你是孩子的监护人，已阅读并同意<a href="/privacy" target="_blank" rel="noopener noreferrer">《隐私政策》</a>。</p>
         <button className="auth-close" onClick={onClose}>先不登录，随便逛逛</button>
       </div>
     </div>

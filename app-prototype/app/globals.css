@@ -95,6 +95,13 @@ body{margin:0;background:#eee9dc}.storybook{width:min(100%,430px);min-height:100
 .auth-primary{width:100%;border:0;border-radius:999px;padding:13px;background:#37594b;color:#fffdf5;font-size:15px;font-weight:600;cursor:pointer;}
 .auth-primary:disabled{opacity:.5;}
 .auth-close{border:0;background:none;color:#9aa89d;font-size:12px;cursor:pointer;}
+.auth-tabs{display:flex;width:100%;gap:6px;background:#eef3ea;border-radius:999px;padding:4px;}
+.auth-tab{flex:1;border:0;border-radius:999px;padding:8px 0;background:transparent;color:#6f7f72;font-size:13px;cursor:pointer;}
+.auth-tab.active{background:#fffdf7;color:#37594b;font-weight:600;box-shadow:0 1px 4px #2b3a4a1a;}
+.auth-code-row{display:flex;width:100%;gap:8px;}
+.auth-code-row input{flex:1;min-width:0;}
+.auth-send{flex:none;border:1px solid #8fb89f;border-radius:12px;padding:0 12px;background:#fff;color:#37594b;font-size:13px;cursor:pointer;white-space:nowrap;}
+.auth-send:disabled{opacity:.5;cursor:default;}
 
 /* 选年级 */
 .age-pick{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0 8px;}

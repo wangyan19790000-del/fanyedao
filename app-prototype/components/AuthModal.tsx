@@ -1,7 +1,9 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { initTcb } from "@/lib/tcb";
 import MozaiImage from "./MozaiImage";
+
+type VerifyOtp = (p: { token: string }) => Promise<{ error: { message?: string } | null }>;
 
 export default function AuthModal({
   onClose,
@@ -10,28 +12,75 @@ export default function AuthModal({
   onClose: () => void;
   onSignedIn: () => void;
 }) {
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [tab, setTab] = useState<"phone" | "email">("phone");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [phone, setPhone] = useState("");
+  const [code, setCode] = useState("");
+  const [sent, setSent] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const verifyRef = useRef<VerifyOtp | null>(null);
 
-  const submit = async () => {
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const id = window.setTimeout(() => setCooldown((s) => s - 1), 1000);
+    return () => window.clearTimeout(id);
+  }, [cooldown]);
+
+  const switchTab = (t: "phone" | "email") => { setTab(t); setErr(""); };
+
+  // 发送验证码：手机号不存在时自动注册（shouldCreateUser），所以“登录”和“注册”是同一步。
+  const sendCode = async () => {
+    if (!/^1\d{10}$/.test(phone.trim())) { setErr("请填 11 位大陆手机号"); return; }
+    if (busy || cooldown > 0) return;
+    setBusy(true); setErr("");
+    try {
+      const app = await initTcb();
+      if (!app) { setErr("云端未配置"); return; }
+      const auth = app.auth({ persistence: "local" });
+      const { data, error } = await auth.signInWithOtp({ phone: `+86${phone.trim()}`, options: { shouldCreateUser: true } });
+      if (error || !data?.verifyOtp) { setErr(error?.message || "验证码发送失败，稍后再试"); return; }
+      verifyRef.current = data.verifyOtp as VerifyOtp;
+      setSent(true); setCode(""); setCooldown(60);
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : "出错了，再试一次");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const verifyCode = async () => {
+    if (!verifyRef.current) { setErr("请先获取验证码"); return; }
+    if (!/^\d{4,8}$/.test(code.trim())) { setErr("请填短信里的验证码"); return; }
+    if (busy) return;
+    setBusy(true); setErr("");
+    try {
+      const { error } = await verifyRef.current({ token: code.trim() });
+      if (error) { setErr(error.message || "验证码不对或已过期"); return; }
+      onSignedIn();
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : "出错了，再试一次");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitEmail = async () => {
     if (!email.trim() || password.length < 6) { setErr("请填邮箱，密码至少 6 位"); return; }
     setBusy(true); setErr("");
     try {
       const app = await initTcb();
-      if (!app) { setErr("云端未配置"); setBusy(false); return; }
+      if (!app) { setErr("云端未配置"); return; }
       const auth = app.auth({ persistence: "local" });
-      if (mode === "signup") {
-        await auth.signUpWithEmailAndPassword(email.trim(), password);
-      } else {
-        await auth.signInWithEmailAndPassword(email.trim(), password);
-      }
+      const { error: signInErr } = await auth.signInWithEmailAndPassword(email.trim(), password);
+      if (!signInErr) { onSignedIn(); return; }
+      const { error: signUpErr } = await auth.signUpWithEmailAndPassword(email.trim(), password);
+      if (signUpErr) { setErr(signUpErr.message || "注册失败，邮箱可能已被使用"); return; }
       onSignedIn();
     } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : "出错了，再试一次";
-      setErr(msg);
+      setErr(e instanceof Error ? e.message : "出错了，再试一次");
     } finally {
       setBusy(false);
     }
@@ -41,17 +90,26 @@ export default function AuthModal({
     <div className="auth-mask" onClick={onClose}>
       <div className="auth-card" onClick={(e) => e.stopPropagation()}>
         <MozaiImage mood="happy" size={64} />
-        <h3>{mode === "signup" ? "注册，把小岛留住" : "欢迎回来"}</h3>
+        <h3>欢迎来翻页岛</h3>
         <p className="auth-hint">登录后，你的阅读记录会同步到云端，换手机也不会丢。</p>
-        <input type="email" placeholder="邮箱" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <input type="password" placeholder="密码（至少 6 位）" value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} />
-        {err && <p className="auth-err">{err}</p>}
-        <button className="auth-primary" disabled={busy} onClick={submit}>
-          {busy ? "稍等…" : mode === "signup" ? "注册并登录" : "登录"}
-        </button>
-        <button className="auth-switch" onClick={() => { setMode(mode === "signup" ? "signin" : "signup"); setErr(""); }}>
-          {mode === "signup" ? "已有账号？去登录" : "还没有账号？去注册"}
-        </button>
+        <div className="auth-tabs" role="tablist">
+          <button role="tab" aria-selected={tab === "phone"} className={tab === "phone" ? "auth-tab active" : "auth-tab"} onClick={() => switchTab("phone")}>手机验证码</button>
+          <button role="tab" aria-selected={tab === "email"} className={tab === "email" ? "auth-tab active" : "auth-tab"} onClick={() => switchTab("email")}>邮箱</button>
+        </div>
+        {tab === "phone" ? <>
+          <input type="tel" inputMode="numeric" maxLength={11} placeholder="手机号（未注册会自动注册）" value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))} />
+          <div className="auth-code-row">
+            <input type="text" inputMode="numeric" maxLength={8} placeholder="短信验证码" value={code} disabled={!sent} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} onKeyDown={(e) => e.key === "Enter" && verifyCode()} />
+            <button className="auth-send" disabled={busy || cooldown > 0} onClick={sendCode}>{cooldown > 0 ? `${cooldown}s 后重发` : sent ? "重新发送" : "获取验证码"}</button>
+          </div>
+          {err && <p className="auth-err">{err}</p>}
+          <button className="auth-primary" disabled={busy || !sent} onClick={verifyCode}>{busy ? "稍等…" : "登录 / 注册"}</button>
+        </> : <>
+          <input type="email" placeholder="邮箱" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input type="password" placeholder="密码（至少 6 位）" value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submitEmail()} />
+          {err && <p className="auth-err">{err}</p>}
+          <button className="auth-primary" disabled={busy} onClick={submitEmail}>{busy ? "稍等…" : "登录 / 注册"}</button>
+        </>}
         <button className="auth-close" onClick={onClose}>先不登录，随便逛逛</button>
       </div>
     </div>

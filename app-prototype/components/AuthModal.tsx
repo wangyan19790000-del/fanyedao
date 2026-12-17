@@ -3,6 +3,25 @@ import { useState } from "react";
 import { initTcb } from "@/lib/tcb";
 import MozaiImage from "./MozaiImage";
 
+type AuthErrLike = { message?: string; msg?: string; helpMessage?: string; category?: string; code?: string };
+
+// 把 SDK 抛出的各种错误对象（Error / {message, code} / 字符串）统一成一句能看懂的话
+function describeAuthError(e: unknown, fallback: string): string {
+  if (!e) return fallback;
+  if (typeof e === "string") return e;
+  const o = e as AuthErrLike;
+  if (o.category === "PROVIDER_NOT_ENABLED" || o.category === "LOGIN_METHOD_DISABLED") {
+    return "邮箱登录还没开通：请到云开发控制台「登录授权」里开启邮箱密码登录";
+  }
+  const msg = o.message || o.msg || o.helpMessage || "";
+  if (msg && msg !== "[object Object]") return msg;
+  try {
+    const s = JSON.stringify(e);
+    if (s && s !== "{}") return s;
+  } catch {}
+  return fallback;
+}
+
 export default function AuthModal({
   onClose,
   onSignedIn,
@@ -24,13 +43,24 @@ export default function AuthModal({
       const app = await initTcb();
       if (!app) { setErr("云端未配置"); return; }
       const auth = app.auth({ persistence: "local" });
-      const { error: signInErr } = await auth.signInWithEmailAndPassword(email.trim(), password);
-      if (!signInErr) { onSignedIn(); return; }
-      const { error: signUpErr } = await auth.signUpWithEmailAndPassword(email.trim(), password);
-      if (signUpErr) { setErr(signUpErr.message || "注册失败，邮箱可能已被使用"); return; }
+      // v3 接口：失败返回 { error }，不抛异常；旧 signInWithEmailAndPassword 失败会直接抛错
+      const signIn = await auth.signInWithPassword({ email: email.trim(), password });
+      if (!signIn?.error) { onSignedIn(); return; }
+      const cat = signIn.error?.category || "";
+      if (cat === "PROVIDER_NOT_ENABLED" || cat === "LOGIN_METHOD_DISABLED") {
+        setErr(describeAuthError(signIn.error, "邮箱登录还没开通"));
+        return;
+      }
+      // 登录失败：可能是新用户，尝试注册；已有账号则会注册失败，提示密码不对
+      const signUp = await auth.signUp({ email: email.trim(), password });
+      if (signUp?.error) {
+        if (cat === "INVALID_CREDENTIALS" || cat === "WRONG_PASSWORD") { setErr("邮箱或密码不对"); return; }
+        setErr(describeAuthError(signUp.error, "注册失败，邮箱可能已被使用"));
+        return;
+      }
       onSignedIn();
     } catch (e: unknown) {
-      setErr(e instanceof Error ? e.message : "出错了，再试一次");
+      setErr(describeAuthError(e, "出错了，再试一次"));
     } finally {
       setBusy(false);
     }

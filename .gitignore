@@ -1,6 +1,7 @@
 node_modules/
 .next/
 .env*
+!app-prototype/.env.production
 shot-*.png
 PixPin_*.png
 codex*.png

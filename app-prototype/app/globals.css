@@ -142,3 +142,33 @@ body{margin:0;background:#eee9dc}.storybook{width:min(100%,430px);min-height:100
 /* 只做安静的小字，不做倒计时/进度，避免孩子盯着时间读 */
 .reading-clock{display:inline-block;margin:2px 0 18px;font-size:13px;letter-spacing:.12em;font-variant-numeric:tabular-nums;color:#7d8f82;opacity:.85;}
 @media (prefers-reduced-motion: reduce){.reading-mozai{animation:none;}}
+
+/* 书架：按「书」组织，最近在读 / 读过的书 */
+.shelf-title{margin:4px 0 0;font-size:15px;font-weight:600;color:#5c735f;letter-spacing:.04em;}
+.shelf-list{display:flex;flex-direction:column;gap:10px;}
+.shelf-book{background:#fffef8;border:1px solid #e7e7dc;border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:8px;}
+.shelf-book-main{display:flex;align-items:center;gap:11px;width:100%;background:none;border:0;padding:0;text-align:left;color:#34483c;font:inherit;cursor:pointer;}
+.shelf-book-head{display:flex;align-items:center;gap:11px;}
+.shelf-book-info{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1;}
+.shelf-book-info b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.shelf-book-info small{font-size:12px;color:#7b8a7c;}
+.shelf-book-info em{font-size:13px;font-style:normal;color:#657565;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px;}
+.shelf-go{flex:none;font-style:normal;font-size:13px;font-weight:600;color:#fffdf2;background:#eaa55e;border-radius:12px;padding:8px 11px;box-shadow:0 3px 0 #d68f4d;}
+.shelf-finish{align-self:flex-end;border:0;background:#edf0e4;color:#5c705f;border-radius:99px;padding:5px 12px;font-size:12px;font-family:inherit;cursor:pointer;}
+.shelf-notes{display:flex;flex-direction:column;gap:7px;}
+.shelf-notes .entry-item{padding:8px 10px;border-radius:12px;}
+.shelf-note-text{display:flex;flex-direction:column;gap:2px;min-width:0;}
+.shelf-note-text small{font-size:11px;color:#7b8a7c;}
+.shelf-note-text em{font-size:13px;font-style:normal;color:#657565;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px;}
+
+/* 「今天想读哪本」：在读的书选择 */
+.book-pick-list{display:flex;flex-direction:column;gap:9px;}
+.book-pick{display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:#fffef8;border:1px solid #e7e7dc;border-radius:15px;padding:10px;color:#34483c;font:inherit;cursor:pointer;}
+.book-pick-info{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1;}
+.book-pick-info b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.book-pick-info small{font-size:12px;color:#7b8a7c;}
+.book-pick em{flex:none;font-style:normal;font-size:13px;font-weight:600;color:#e08e3c;}
+
+/* 结束陪读时问一句「读完了吗」 */
+.reply-panel .finish-ask{margin-top:4px;font-size:15px;color:#405448;font-weight:600;}
+.text-link{border:0;background:none;color:#718976;font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;padding:4px 8px;cursor:pointer;}

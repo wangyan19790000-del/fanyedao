@@ -10,6 +10,7 @@ export type Entry = {
   isbn?: string;
   cover?: string;
   readMinutes?: number;
+  bookId?: string;
   date: string;
   created_at?: string;
 };
@@ -66,6 +67,7 @@ export async function listEntries(): Promise<Entry[]> {
       isbn: (r.isbn as string) ?? "",
       cover: (r.cover_url as string) ?? "",
       readMinutes: (r.read_minutes as number) ?? 0,
+      bookId: (r.book_id as string) ?? "",
       date: formatDate(r.created_at as string),
       created_at: r.created_at as string,
     }));
@@ -75,7 +77,7 @@ export async function listEntries(): Promise<Entry[]> {
 }
 
 export async function addEntry(
-  input: { title: string; author: string; note: string; category: string; ageBand: string; isbn?: string; coverUrl?: string; readMinutes?: number },
+  input: { title: string; author: string; note: string; category: string; ageBand: string; isbn?: string; coverUrl?: string; readMinutes?: number; bookId?: string },
   photoDataUrl?: string
 ): Promise<Entry> {
   if (await cloudReady()) {
@@ -89,13 +91,14 @@ export async function addEntry(
           user_id: uid, title: input.title, author: input.author, note: input.note,
           category: input.category, age_band: input.ageBand, photo_url,
           isbn: input.isbn || "", cover_url: input.coverUrl || "",
-          read_minutes: input.readMinutes || 0, created_at: now,
+          read_minutes: input.readMinutes || 0, book_id: input.bookId || "", created_at: now,
         };
         const { id } = await col("entries").add(doc);
         return {
           id: id as string, title: input.title, author: input.author, note: input.note,
           photo: photo_url, category: input.category, isbn: input.isbn || "",
           cover: input.coverUrl || "", readMinutes: input.readMinutes || 0,
+          bookId: input.bookId || "",
           date: formatDate(now), created_at: now,
         };
       }
@@ -105,6 +108,7 @@ export async function addEntry(
     id: crypto.randomUUID(), title: input.title, author: input.author, note: input.note,
     photo: photoDataUrl || "", category: input.category, isbn: input.isbn || "",
     cover: input.coverUrl || "", readMinutes: input.readMinutes || 0,
+    bookId: input.bookId || "",
     date: formatDate(undefined),
   };
   writeLocal([entry, ...readLocal()]);

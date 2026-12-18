@@ -25,6 +25,29 @@ export async function initTcb(): Promise<CloudbaseApp | null> {
   return _app;
 }
 
+export type TcbUser = { uid: string; email: string; phone: string; name: string };
+
+// 读取当前登录用户。用 v3 的 getUser()，而不是 getLoginState().user：
+// 后者的 uid/email 来自本地缓存，v3 的 signInWithPassword 登录后不会写入缓存，读出来是空的。
+// 未登录或出错返回 null。
+export async function currentUser(): Promise<TcbUser | null> {
+  const app = await initTcb();
+  if (!app) return null;
+  try {
+    const { data, error } = await app.auth({ persistence: "local" }).getUser();
+    const u = data?.user;
+    if (error || !u?.id) return null;
+    return {
+      uid: String(u.id),
+      email: u.email || "",
+      phone: u.phone || "",
+      name: u.user_metadata?.name || u.user_metadata?.nickName || "",
+    };
+  } catch {
+    return null;
+  }
+}
+
 // 获取已初始化的实例（initTcb 之后调用）。
 export function tcbApp(): CloudbaseApp | null {
   return _app;

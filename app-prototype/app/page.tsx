@@ -6,7 +6,7 @@ import IsbnScanner from "@/components/IsbnScanner";
 import { existingIslands, mozaiLines } from "@/lib/mockData";
 import ReadingRitual from "@/components/ReadingRitual";
 import { buildCatchReply, getPrompts, guessCategory, readTimeRemark } from "@/lib/mozaiReplies";
-import { initTcb, tcbApp } from "@/lib/tcb";
+import { currentUser, tcbApp } from "@/lib/tcb";
 import { listEntries, addEntry, deleteEntry, type Entry } from "@/lib/entriesStore";
 
 type Step = "home" | "book" | "reading" | "timeDone" | "note" | "reply" | "share" | "library";
@@ -91,28 +91,17 @@ export default function Home() {
   };
 
   const refresh = async () => { setEntries(await listEntries()); setReady(true); };
+  // 读取当前登录态，更新页头展示名。挂载时和登录成功后都要调用。
+  const loadAccount = async () => {
+    const user = await currentUser();
+    // 优先邮箱前缀，其次昵称、手机号
+    setAccount(user ? (user.email ? user.email.split("@")[0] : user.name || user.phone || "我") : null);
+  };
   // 挂载时初始化 TCB，读登录态和已有记录。
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     (async () => {
-      const app = await initTcb();
-      if (app) {
-        const auth = app.auth({ persistence: "local" });
-        // 微信网页授权回跳：地址栏带 code，先换登录态，再把 code/state 从 URL 里清掉，
-        // 否则刷新会拿过期的 code 反复请求。
-        const params = new URLSearchParams(window.location.search);
-        const code = params.get("code");
-        if (code) {
-          try { await auth.signInWithWechat({ code }); } catch {}
-          params.delete("code"); params.delete("state");
-          const rest = params.toString();
-          window.history.replaceState(null, "", window.location.pathname + (rest ? `?${rest}` : ""));
-        }
-        const state = await auth.getLoginState();
-        const user = state?.user;
-        // 微信用户没有邮箱，退回昵称或手机号做展示名
-        setAccount(user ? (user.email ? String(user.email).split("@")[0] : user.nickname || user.phone_number || "我") : null);
-      }
+      await loadAccount();
       refresh();
     })();
   }, []);
@@ -215,7 +204,7 @@ export default function Home() {
   return <main className="storybook">
     <div className="sky-art" aria-hidden="true"><span className="sun-art"/><span className="cloud-art cloud-one"/><span className="cloud-art cloud-two"/><span className="hill hill-back"/><span className="hill hill-front"/><span className="water-art"/></div>
     <header className="story-header"><a className="story-logo" href="#" onClick={(e) => {e.preventDefault();setStep("home");}}><span className="logo-symbol">页</span><span>翻页岛<small>一个装着故事的小地方</small></span></a><div style={{display:"flex",gap:10,alignItems:"center"}}>{account ? <button className="header-note" onClick={async()=>{const app=tcbApp();if(app)await app.auth({persistence:"local"}).signOut();setAccount(null);refresh();}}>{account}　登出</button> : <button className="header-note" onClick={()=>setShowAuth(true)}>登录</button>}<button className="header-note" onClick={() => setStep("library")}>我的书架　↗</button></div></header>
-    {showAuth && <AuthModal onClose={()=>setShowAuth(false)} onSignedIn={()=>{setShowAuth(false);}} />}
+    {showAuth && <AuthModal onClose={()=>setShowAuth(false)} onSignedIn={async()=>{setShowAuth(false);await loadAccount();refresh();}} />}
     {scanning && <IsbnScanner onScan={lookupIsbn} onClose={()=>setScanning(false)} onError={(m)=>{setScanning(false);setLookMsg(m)}} />}
     {step === "home" && <div className="story-home">
       <ReadingRitual onStart={startBook} />

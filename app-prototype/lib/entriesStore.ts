@@ -1,4 +1,4 @@
-import { initTcb, tcbApp, hasTcb } from "./tcb";
+import { initTcb, tcbApp, hasTcb, currentUser } from "./tcb";
 
 export type Entry = {
   id: string;
@@ -30,19 +30,10 @@ function writeLocal(items: Entry[]) {
   } catch {}
 }
 
-async function getAuth() {
-  const app = tcbApp();
-  if (!app) return null;
-  const auth = app.auth({ persistence: "local" });
-  const state = await auth.getLoginState();
-  return state ? auth : null;
-}
-
 async function cloudReady(): Promise<boolean> {
   if (!hasTcb) return false;
   await initTcb();
-  const auth = await getAuth();
-  return Boolean(auth);
+  return Boolean(await currentUser());
 }
 
 function formatDate(ts: number | string | undefined): string {
@@ -58,9 +49,7 @@ function col(name: string) {
 export async function listEntries(): Promise<Entry[]> {
   if (!(await cloudReady())) return readLocal();
   try {
-    const auth = tcbApp()!.auth({ persistence: "local" });
-    const state = await auth.getLoginState();
-    const uid = state?.user?.uid;
+    const uid = (await currentUser())?.uid;
     if (!uid) return readLocal();
     const { data } = await col("entries")
       .where({ user_id: uid })
@@ -91,10 +80,7 @@ export async function addEntry(
 ): Promise<Entry> {
   if (await cloudReady()) {
     try {
-      const app = tcbApp()!;
-      const auth = app.auth({ persistence: "local" });
-      const state = await auth.getLoginState();
-      const uid = state?.user?.uid;
+      const uid = (await currentUser())?.uid;
       if (uid) {
         let photo_url = "";
         if (photoDataUrl) photo_url = await uploadPhoto(uid, photoDataUrl);

@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import MozaiImage from "@/components/MozaiImage";
 import AuthModal from "@/components/AuthModal";
+import ChangePasswordModal from "@/components/ChangePasswordModal";
 import IsbnScanner from "@/components/IsbnScanner";
 import { existingIslands, mozaiLines } from "@/lib/mockData";
 import ReadingRitual from "@/components/ReadingRitual";
@@ -25,6 +26,7 @@ export default function Home() {
   const [ready, setReady] = useState(false);
   const [account, setAccount] = useState<string | null>(null);
   const [showAuth, setShowAuth] = useState(false);
+  const [showChangePwd, setShowChangePwd] = useState(false);
   const [saving, setSaving] = useState(false);
   const [ageBand, setAgeBand] = useState<"low" | "mid" | "high" | "">("");
   const [missDays, setMissDays] = useState(0);
@@ -203,7 +205,8 @@ export default function Home() {
 
   return <main className="storybook">
     <div className="sky-art" aria-hidden="true"><span className="sun-art"/><span className="cloud-art cloud-one"/><span className="cloud-art cloud-two"/><span className="hill hill-back"/><span className="hill hill-front"/><span className="water-art"/></div>
-    <header className="story-header"><a className="story-logo" href="#" onClick={(e) => {e.preventDefault();setStep("home");}}><span className="logo-symbol">页</span><span>翻页岛<small>一个装着故事的小地方</small></span></a><div style={{display:"flex",gap:10,alignItems:"center"}}>{account ? <button className="header-note" onClick={async()=>{const app=tcbApp();if(app)await app.auth({persistence:"local"}).signOut();setAccount(null);refresh();}}>{account}　登出</button> : <button className="header-note" onClick={()=>setShowAuth(true)}>登录</button>}<button className="header-note" onClick={() => setStep("library")}>我的书架　↗</button></div></header>
+    <header className="story-header"><a className="story-logo" href="#" onClick={(e) => {e.preventDefault();setStep("home");}}><span className="logo-symbol">页</span><span>翻页岛<small>一个装着故事的小地方</small></span></a><div style={{display:"flex",gap:10,alignItems:"center"}}>{account ? <><button className="header-note" onClick={()=>setShowChangePwd(true)}>{account}　改密码</button><button className="header-note" onClick={async()=>{const app=tcbApp();if(app)await app.auth({persistence:"local"}).signOut();setAccount(null);refresh();}}>登出</button></> : <button className="header-note" onClick={()=>setShowAuth(true)}>登录</button>}<button className="header-note" onClick={() => setStep("library")}>我的书架　↗</button></div></header>
+    {showChangePwd && <ChangePasswordModal onClose={()=>setShowChangePwd(false)} />}
     {showAuth && <AuthModal onClose={()=>setShowAuth(false)} onSignedIn={async()=>{setShowAuth(false);await loadAccount();refresh();}} />}
     {scanning && <IsbnScanner onScan={lookupIsbn} onClose={()=>setScanning(false)} onError={(m)=>{setScanning(false);setLookMsg(m)}} />}
     {step === "home" && <div className="story-home">
